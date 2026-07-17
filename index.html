@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<title>Painel de Voos</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+:root{
+
+    --bg:#03050a;
+    --grid:rgba(0,220,255,.05);
+    --panel:rgba(9,20,32,.55);
+    --panel-border:rgba(0,225,255,.25);
+    --cyan:#00e5ff;
+    --violet:#a259ff;
+    --text:#eaf6ff;
+    --muted:#5c7c93;
+
+    --embarque:#00e5ff;
+    --emvoo:#7fd8ff;
+    --concluida:#c07bff;
+    --cancelado:#ff3b6b;
+    --atrasado:#ffc93c;
+
+}
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+html{
+    font-size:clamp(14px, 1vw + 0.5vh, 22px);
+}
+
+body{
+
+    background:
+        radial-gradient(ellipse 1200px 600px at 50% 0%, rgba(0,180,255,.10), transparent 60%),
+        radial-gradient(ellipse 900px 500px at 90% 90%, rgba(162,89,255,.08), transparent 60%),
+        var(--bg);
+    background-attachment:fixed;
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    min-height:100vh;
+    padding-bottom:clamp(60px, 8vh, 90px);
+    position:relative;
+    overflow-x:hidden;
+
+}
+
+/* grade sutil de fundo, como um HUD */
+body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:48px 48px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 20%, #000 30%, transparent 90%);
+    pointer-events:none;
+    z-index:0;
+}
+
+/* ================= HEADER ================= */
+
+header{
+
+    position:relative;
+    z-index:2;
+
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+
+    padding:clamp(18px,2.6vh,26px) clamp(20px,4vw,48px);
+
+    border-bottom:1px solid rgba(0,225,255,.15);
+    background:linear-gradient(180deg, rgba(0,180,255,.06), transparent);
+
+}
+
+.titulo{
+    display:flex;
+    align-items:center;
+    gap:clamp(10px,1vw,16px);
+}
+
+.titulo .icone{
+    font-size:clamp(20px,2vw + 0.5rem,30px);
+    color:var(--cyan);
+    filter:drop-shadow(0 0 10px rgba(0,229,255,.7));
+}
+
+header h1{
+
+    font-family:'Orbitron',sans-serif;
+    font-weight:700;
+    font-size:clamp(20px, 2.4vw + 0.8rem, 34px);
+    letter-spacing:5px;
+    text-transform:uppercase;
+    color:var(--text);
+    text-shadow:0 0 18px rgba(0,229,255,.35);
+
+}
+
+header h1 span{
+    background:linear-gradient(90deg, var(--cyan), var(--violet));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+}
+
+.pulso{
+    display:inline-block;
+    width:9px;height:9px;
+    border-radius:50%;
+    background:var(--embarque);
+    box-shadow:0 0 10px var(--embarque);
+    margin-left:14px;
+    animation:pulso 1.8s ease-in-out infinite;
+    vertical-align:middle;
+}
+
+@keyframes pulso{
+    0%,100%{ opacity:1; transform:scale(1); }
+    50%{ opacity:.35; transform:scale(.7); }
+}
+
+#relogio{
+    text-align:right;
+    font-family:'Orbitron',sans-serif;
+}
+
+#hora{
+
+    font-size:clamp(20px, 2vw + 0.9rem, 34px);
+    font-weight:700;
+    color:var(--cyan);
+    letter-spacing:2px;
+    text-shadow:0 0 16px rgba(0,229,255,.45);
+
+}
+
+#dataAtual{
+
+    font-family:'Rajdhani',sans-serif;
+    font-size:clamp(12px, 1vw + 0.4rem, 16px);
+    color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:3px;
+    font-weight:600;
+
+}
+
+/* ================= PAINEL / TABELA ================= */
+
+main{
+
+    position:relative;
+    z-index:2;
+    padding:clamp(20px,3vw,40px);
+    overflow-x:auto;
+
+}
+
+.moldura{
+
+    max-width:1700px;
+    margin:0 auto;
+    position:relative;
+
+    background:var(--panel);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--panel-border);
+    border-radius:16px;
+    box-shadow:
+        0 0 0 1px rgba(0,229,255,.05),
+        0 20px 60px rgba(0,0,0,.55),
+        inset 0 0 40px rgba(0,180,255,.04);
+
+    padding:clamp(6px,1vw,14px);
+    overflow:hidden;
+
+}
+
+/* cantos estilo mira/HUD */
+.moldura .canto{
+    position:absolute;
+    width:22px;height:22px;
+    border:2px solid var(--cyan);
+    opacity:.75;
+    filter:drop-shadow(0 0 6px rgba(0,229,255,.6));
+    z-index:3;
+}
+
+.canto.tl{ top:-1px; left:-1px; border-right:none; border-bottom:none; border-radius:16px 0 0 0; }
+.canto.tr{ top:-1px; right:-1px; border-left:none; border-bottom:none; border-radius:0 16px 0 0; }
+.canto.bl{ bottom:-1px; left:-1px; border-right:none; border-top:none; border-radius:0 0 0 16px; }
+.canto.br{ bottom:-1px; right:-1px; border-left:none; border-top:none; border-radius:0 0 16px 0; }
+
+/* varredura luminosa sutil, atravessa o painel */
+.moldura .scan{
+    position:absolute;
+    left:0; right:0;
+    height:120px;
+    top:-120px;
+    background:linear-gradient(180deg, transparent, rgba(0,229,255,.06), transparent);
+    animation:scan 7s linear infinite;
+    pointer-events:none;
+    z-index:1;
+}
+
+@keyframes scan{
+    0%{ top:-120px; }
+    100%{ top:100%; }
+}
+
+table{
+
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0 8px;
+    min-width:900px;
+    position:relative;
+    z-index:2;
+
+}
+
+thead th{
+
+    font-family:'Orbitron',sans-serif;
+    background:transparent;
+    color:var(--muted);
+    padding:clamp(8px,1.2vw,14px) clamp(12px,1.6vw,20px);
+    font-size:clamp(10px, 0.6vw + 0.35rem, 13px);
+    letter-spacing:2px;
+    text-transform:uppercase;
+    text-align:left;
+    font-weight:500;
+    border-bottom:1px solid rgba(0,225,255,.15);
+    white-space:nowrap;
+
+}
+
+tbody tr{
+
+    background:linear-gradient(90deg, rgba(0,180,255,.06), rgba(255,255,255,.02) 40%);
+    box-shadow:inset 0 0 0 1px rgba(0,225,255,.08);
+    transition:.25s;
+
+}
+
+tbody tr:hover{
+
+    background:linear-gradient(90deg, rgba(0,229,255,.14), rgba(162,89,255,.06) 60%);
+    box-shadow:inset 0 0 0 1px rgba(0,229,255,.35);
+
+}
+
+/* voo atrasado: toda a linha fica amarela */
+tbody tr.atrasado{
+    background:linear-gradient(90deg, rgba(255,201,60,.16), rgba(255,201,60,.04) 60%);
+    box-shadow:inset 0 0 0 1px rgba(255,201,60,.45);
+}
+
+tbody tr.atrasado td{
+    color:var(--atrasado);
+}
+
+tbody tr.atrasado:hover{
+    background:linear-gradient(90deg, rgba(255,201,60,.22), rgba(255,201,60,.08) 60%);
+    box-shadow:inset 0 0 0 1px rgba(255,201,60,.6);
+}
+
+td{
+
+    padding:clamp(10px,1.4vw,18px) clamp(10px,1.4vw,18px);
+    text-align:left;
+    font-size:clamp(13px, 0.85vw + 0.5rem, 18px);
+    font-weight:600;
+    letter-spacing:.5px;
+    color:var(--text);
+    white-space:nowrap;
+
+}
+
+td:first-child{
+    border-radius:8px 0 0 8px;
+    font-family:'Orbitron',sans-serif;
+    font-weight:600;
+    font-size:clamp(12px, 0.75vw + 0.45rem, 16px);
+    letter-spacing:1.5px;
+}
+
+td:last-child{
+    border-radius:0 8px 8px 0;
+}
+
+/* ================= FLIP (atualização de dado) ================= */
+
+@keyframes destaque{
+    0%{ box-shadow:0 0 0 rgba(0,229,255,0); }
+    30%{ box-shadow:0 0 18px rgba(0,229,255,.55); }
+    100%{ box-shadow:0 0 0 rgba(0,229,255,0); }
+}
+
+td.flip{
+    animation:destaque .9s ease-out;
+    border-radius:6px;
+}
+
+/* ================= STATUS ================= */
+
+.status{
+
+    font-family:'Orbitron',sans-serif;
+    font-weight:600;
+    font-size:clamp(10px, 0.6vw + 0.35rem, 14px);
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    display:inline-flex;
+    align-items:center;
+    gap:9px;
+    padding:6px 12px;
+    border-radius:20px;
+    background:rgba(255,255,255,.03);
+    box-shadow:inset 0 0 0 1px currentColor;
+    white-space:nowrap;
+
+}
+
+.status::before{
+    content:"";
+    width:7px;height:7px;
+    border-radius:50%;
+    background:currentColor;
+    box-shadow:0 0 8px currentColor;
+    flex-shrink:0;
+}
+
+.embarque{  color:var(--embarque);  }
+.emvoo{     color:var(--emvoo);     }
+.concluida{ color:var(--concluida); }
+.cancelado{ color:var(--cancelado); }
+
+/* dentro de linha atrasada, o badge de status usa a cor amarela também */
+tr.atrasado .status{ color:var(--atrasado); }
+
+/* ================= FOOTER ================= */
+
+footer{
+
+    position:fixed;
+    bottom:0;
+    z-index:5;
+
+    width:100%;
+
+    background:rgba(4,9,15,.75);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    border-top:1px solid rgba(0,225,255,.15);
+
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:6px;
+
+    padding:clamp(9px,1.5vh,13px) clamp(16px,3vw,28px);
+
+    font-family:'Rajdhani',sans-serif;
+    font-size:clamp(11px, 0.8vw + 0.4rem, 15px);
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    font-weight:600;
+    color:var(--muted);
+
+}
+
+footer #ultima{
+    color:var(--cyan);
+}
+
+/* ================= CELULARES (telas pequenas) ================= */
+
+@media (max-width:600px){
+
+    header{
+        flex-direction:column;
+        align-items:flex-start;
+        text-align:left;
+    }
+
+    #relogio{
+        text-align:left;
+        width:100%;
+    }
+
+    table, thead, tbody, th, td, tr{
+        display:block;
+    }
+
+    table{
+        min-width:0;
+        border-spacing:0;
+    }
+
+    thead tr{
+        position:absolute;
+        top:-9999px;
+        left:-9999px;
+    }
+
+    tbody tr{
+        margin-bottom:10px;
+        border-radius:10px;
+        overflow:hidden;
+        padding:6px 0;
+    }
+
+    td{
+        text-align:right;
+        padding-left:50%;
+        border-radius:0 !important;
+        position:relative;
+        white-space:normal;
+    }
+
+    td::before{
+        content:attr(data-rotulo);
+        position:absolute;
+        left:14px;
+        top:50%;
+        transform:translateY(-50%);
+        width:44%;
+        text-align:left;
+        font-family:'Orbitron',sans-serif;
+        font-weight:500;
+        letter-spacing:1px;
+        text-transform:uppercase;
+        font-size:.62rem;
+        color:var(--muted);
+    }
+
+    footer{
+        flex-direction:column;
+        text-align:center;
+    }
+
+    body{
+        padding-bottom:clamp(74px, 15vh, 104px);
+    }
+
+}
+
+/* ================= TABLETS ================= */
+
+@media (min-width:601px) and (max-width:1024px){
+
+    header h1{
+        font-size:clamp(20px, 3vw, 28px);
+        letter-spacing:3px;
+    }
+
+}
+
+/* ================= TVs / TELAS GRANDES ================= */
+
+@media (min-width:1600px){
+
+    html{
+        font-size:clamp(20px, 1vw + 0.6vh, 30px);
+    }
+
+    header h1{
+        letter-spacing:7px;
+    }
+
+}
+
+@media (min-width:2400px){
+
+    html{
+        font-size:clamp(26px, 1vw + 0.8vh, 40px);
+    }
+
+}
+
+@media (prefers-reduced-motion:reduce){
+    td.flip, .moldura .scan, .pulso{ animation:none; }
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<div class="titulo">
+<span class="icone">✈</span>
+<h1>Painel <span>de Voos</span></h1>
+<span class="pulso" title="Ao vivo"></span>
+</div>
+
+<div id="relogio">
+
+<div id="hora"></div>
+
+<div id="dataAtual"></div>
+
+</div>
+
+</header>
+
+<main>
+
+<div class="moldura">
+
+<span class="canto tl"></span>
+<span class="canto tr"></span>
+<span class="canto bl"></span>
+<span class="canto br"></span>
+<span class="scan"></span>
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>Aeronave</th>
+<th>Horário Programado</th>
+<th>Data</th>
+<th>Horário do Voo</th>
+<th>Origem</th>
+<th>Destino</th>
+<th>Tempo Estimado</th>
+<th>Cód. Voo</th>
+<th>Status</th>
+
+</tr>
+
+</thead>
+
+<tbody id="tabela">
+
+<tr>
+
+<td colspan="9" style="text-align:center;color:var(--muted);letter-spacing:2px;">
+
+Carregando voos...
+
+</td>
+
+</tr>
+
+</tbody>
+
+</table>
+
+</div>
+
+</main>
+
+<footer>
+
+<div>
+
+Atualização automática a cada 1 min
+
+</div>
+
+<div id="ultima">
+
+Última atualização: --
+
+</div>
+
+</footer>
+
+<script>
+
+const URL="https://script.google.com/macros/s/AKfycby17bzbUpUij87ry7HAaAzsfRmyBN4nWQrZ0jPPZUJtY7AMqqML6UKniRZqE9f9VoJ_/exec";
+
+let ultimoEstado={};
+
+/* ================= Relógio ================= */
+
+function atualizarRelogio(){
+
+const agora=new Date();
+
+document.getElementById("hora").innerHTML=
+agora.toLocaleTimeString('pt-BR');
+
+document.getElementById("dataAtual").innerHTML=
+agora.toLocaleDateString('pt-BR',{
+weekday:'long',
+day:'2-digit',
+month:'long',
+year:'numeric'
+});
+
+}
+
+setInterval(atualizarRelogio,1000);
+
+atualizarRelogio();
+
+/* ================= Status ================= */
+
+function classeStatus(status){
+
+status=(status||"").toLowerCase();
+
+if(status.indexOf("embarque")!==-1) return "embarque";
+
+if(status.indexOf("em voo")!==-1) return "emvoo";
+
+if(status.indexOf("conclu")!==-1) return "concluida";
+
+if(status.indexOf("cancel")!==-1) return "cancelado";
+
+return "";
+
+}
+
+/* ================= Regra de atraso (compara Horário Programado x Horário do Voo) ================= */
+
+function paraMinutos(horaStr){
+
+if(!horaStr) return null;
+
+const partes=String(horaStr).split(":").map(Number);
+
+if(partes.length<2 || isNaN(partes[0]) || isNaN(partes[1])) return null;
+
+return partes[0]*60+partes[1];
+
+}
+
+/*
+Retorna { atrasado: bool, statusExibido: string }
+- Se D (horarioVoo) estiver vazio: o voo ainda não decolou, usa o status da planilha (H) normalmente.
+- Se D > B (Horário Programado): voo atrasou -> linha inteira fica amarela, mantém o status da planilha.
+- Se D <= B: voo saiu no horário ou antes -> status exibido vira "Em Voo".
+*/
+function calcularSituacao(voo){
+
+const programado=paraMinutos(voo.horarioProgramado);
+const real=paraMinutos(voo.horarioVoo);
+
+if(real===null || programado===null){
+    return { atrasado:false, statusExibido: voo.status };
+}
+
+if(real>programado){
+    return { atrasado:true, statusExibido: voo.status };
+}
+
+return { atrasado:false, statusExibido:"Em Voo" };
+
+}
+
+/* ================= Regra de expiração (4h após o horário do voo) ================= */
+
+function parseDataHora(dataStr, horaStr){
+
+if(!dataStr || !horaStr) return null;
+
+const partesData = String(dataStr).split("/");
+
+if(partesData.length!==3) return null;
+
+const [dia,mes,ano] = partesData.map(Number);
+
+const partesHora = String(horaStr).split(":").map(Number);
+
+const h = partesHora[0]||0, m = partesHora[1]||0, s = partesHora[2]||0;
+
+if(!dia||!mes||!ano) return null;
+
+return new Date(ano, mes-1, dia, h, m, s);
+
+}
+
+function vooEstaAtivo(voo){
+
+if(String(voo.painel).trim().toLowerCase()!=="sim") return false;
+
+// usa o horário real de decolagem se já existir, senão o horário programado
+const horarioReferencia = voo.horarioVoo || voo.horarioProgramado;
+
+const dataVoo = parseDataHora(voo.data, horarioReferencia);
+
+if(!dataVoo) return true;
+
+const limite = new Date(dataVoo.getTime() + 4*60*60*1000);
+
+return new Date() < limite;
+
+}
+
+/* ================= Atualização ================= */
+
+async function atualizar(){
+
+try{
+
+const resposta=await fetch(URL+"?t="+Date.now());
+
+const todosDados=await resposta.json();
+
+console.log(todosDados);
+
+const dados=todosDados.filter(vooEstaAtivo);
+
+let html="";
+
+if(dados.length==0){
+
+html=`
+
+<tr>
+
+<td colspan="9" style="text-align:center;color:var(--muted);letter-spacing:2px;">
+
+Nenhum voo disponível
+
+</td>
+
+</tr>
+
+`;
+
+}
+
+const novoEstado={};
+
+dados.forEach((voo,i)=>{
+
+const situacao=calcularSituacao(voo);
+
+const chave=voo.codVoo || (voo.aeronave+"|"+voo.horarioProgramado+"|"+i);
+
+novoEstado[chave]={...voo, statusExibido:situacao.statusExibido, atrasado:situacao.atrasado};
+
+const anterior=ultimoEstado[chave];
+
+const mudouAeronave    = !anterior || anterior.aeronave!==voo.aeronave;
+const mudouProgramado  = !anterior || anterior.horarioProgramado!==voo.horarioProgramado;
+const mudouData        = !anterior || anterior.data!==voo.data;
+const mudouHorarioVoo  = !anterior || anterior.horarioVoo!==voo.horarioVoo;
+const mudouOrigem      = !anterior || anterior.origem!==voo.origem;
+const mudouDestino     = !anterior || anterior.destino!==voo.destino;
+const mudouTempo       = !anterior || anterior.tempoEstimado!==voo.tempoEstimado;
+const mudouCod         = !anterior || anterior.codVoo!==voo.codVoo;
+const mudouStatus      = !anterior || anterior.statusExibido!==situacao.statusExibido;
+
+html+=`
+
+<tr class="${situacao.atrasado?'atrasado':''}">
+
+<td data-rotulo="Aeronave" class="${mudouAeronave?'flip':''}">${voo.aeronave}</td>
+
+<td data-rotulo="Horário Programado" class="${mudouProgramado?'flip':''}">${voo.horarioProgramado||'—'}</td>
+
+<td data-rotulo="Data" class="${mudouData?'flip':''}">${voo.data||'—'}</td>
+
+<td data-rotulo="Horário do Voo" class="${mudouHorarioVoo?'flip':''}">${voo.horarioVoo||'—'}</td>
+
+<td data-rotulo="Origem" class="${mudouOrigem?'flip':''}">${voo.origem||'—'}</td>
+
+<td data-rotulo="Destino" class="${mudouDestino?'flip':''}">${voo.destino||'—'}</td>
+
+<td data-rotulo="Tempo Estimado" class="${mudouTempo?'flip':''}">${voo.tempoEstimado||'—'}</td>
+
+<td data-rotulo="Cód. Voo" class="${mudouCod?'flip':''}">${voo.codVoo||'—'}</td>
+
+<td data-rotulo="Status" class="${mudouStatus?'flip':''}">
+
+<span class="status ${classeStatus(situacao.statusExibido)}">${situacao.statusExibido||'—'}</span>
+
+</td>
+
+</tr>
+
+`;
+
+});
+
+ultimoEstado=novoEstado;
+
+document.getElementById("tabela").innerHTML=html;
+
+document.getElementById("ultima").innerHTML=
+"Última atualização: "+new Date().toLocaleTimeString('pt-BR');
+
+}catch{
+/* ================= erro de sincoronização ================= */
+
+document.getElementById("tabela").innerHTML=`
+<tr>
+
+<td colspan="9" style="text-align:center;color:var(--cancelado);letter-spacing:2px;">
+
+Sincronizando Dados 
+
+</td>
+
+</tr>
+
+`;
+
+}
+
+}
+
+atualizar();
+
+setInterval(atualizar,60000);
+
+</script>
+
+</body>
+
+</html>
